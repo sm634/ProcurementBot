@@ -105,7 +105,15 @@ def parse_passage_texts(passage_list):
     the number of passages set in the config to be retrieved per query and returns the individual passage text,
     without associated metadata in a list.
     """
-    return [passage_list[0][i]['passage_text'] for i in range(0, len(passage_list))]
+    passage_texts_list = []
+    for i in range(0, len(passage_list)):
+        try:
+            text = passage_list[0][i]['passage_text']
+            passage_texts_list.append(text)
+        except IndexError:
+            pass
+    
+    return passage_texts_list
 
 
 def format_response_output(

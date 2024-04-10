@@ -66,6 +66,8 @@ class BaseModelConnector:
                 self.provider_task = self.config['OPENAI']['COMPLAINT_CATEGORY_CLASSIFIER']
             elif self.task == 'complaint_criteria_classifier':
                 self.provider_task = self.config['OPENAI']['COMPLAINT_CRITERIA_CLASSIFIER']
+            elif self.task == 'policy_generator':
+                self.provider_task = self.config['OPENAI']['POLICY_GENERATOR']
 
         elif self.model_provider == 'watsonx':
             # get the watsonx credentials
@@ -95,6 +97,8 @@ class BaseModelConnector:
                 self.provider_task = self.config['WATSONX']['COMPLAINT_CATEGORY_CLASSIFIER']
             elif self.task == 'complaint_criteria_classifier':
                 self.provider_task = self.config['WATSONX']['COMPLAINT_CRITERIA_CLASSIFIER']
+            elif self.task == 'policy_generator':
+                self.provider_task = self.config['WATSONX']['POLICY_GENERATOR']
         else:
             raise
 

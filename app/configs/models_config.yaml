@@ -140,7 +140,7 @@ OPENAI:
     top_k: 5
     top_p: 0.75
     truncate_input_tokens: null
-TASK: SENTIMENT_CLASSIFIER
+TASK: TEXT_COMPARATOR
 WATSONX:
   COMPLAINTS_ANALYSER:
     decoding_method: SAMPLE
