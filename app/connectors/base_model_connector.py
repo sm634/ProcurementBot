@@ -8,7 +8,7 @@ values have been assigned to the relevant class attributes, these will be inheri
 """
 import os
 
-from ibm_watson_machine_learning.foundation_models.utils.enums import ModelTypes, DecodingMethods
+from ibm_watsonx_ai.foundation_models.utils.enums import ModelTypes
 
 from dotenv import load_dotenv
 from utils.files_handler import FileHandler
@@ -71,7 +71,7 @@ class BaseModelConnector:
 
         elif self.model_provider == 'watsonx':
             # get the watsonx credentials
-            self.api_key = os.environ['WATSONX_API_KEY']
+            self.api_key = os.environ['WATSONX_APIKEY']
             self.project_id = os.environ['PROJECT_ID']
             self.model_endpoint = os.environ['MODEL_ENDPOINT']
 
@@ -105,20 +105,20 @@ class BaseModelConnector:
         model_type = self.provider_task['model_type']
 
         if self.model_provider == 'watsonx':
-            self.model_type = getattr(ModelTypes, model_type)
-            self.model_name = self.model_type.name
+            try:
+                self.model_type = getattr(ModelTypes, model_type)
+                self.model_name = self.model_type.name
+                self.model_id = self.model_type.value
+            except AttributeError:
+                self.model_id = model_type
+                self.model_type = model_type
+                self.model_name = model_type[model_type.index('/')+1:]
         else:
             self.model_type = model_type
             self.model_name = model_type
 
-        # decoding method
-        decoding_method = self.provider_task['decoding_method']
-        if self.model_provider == 'watsonx':
-            self.decoding_method = getattr(DecodingMethods, decoding_method)
-        else:
-            self.decoding_method = decoding_method
+        self.decoding_method = self.provider_task['decoding_method']
 
-        # set the hyperparameters according to the values in the config file.
         self.max_tokens = self.provider_task['max_tokens']
         self.min_tokens = self.provider_task['min_tokens']
         self.temperature = self.provider_task['temperature']

@@ -6,4 +6,4 @@ EXTRACT_FIELDS:
     victim, incident description]'
 TEXT_COMPARATOR:
   INVOKE_LLM_ANALYSIS: true
-  INVOKE_LLM_GENERATION: false
+  INVOKE_LLM_GENERATION: true

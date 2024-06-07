@@ -1,8 +1,7 @@
 from connectors.base_model_connector import BaseModelConnector
 
-from ibm_watson_machine_learning.foundation_models import Model
-from ibm_watson_machine_learning.metanames import GenTextParamsMetaNames as GenParams
-from ibm_watson_machine_learning.foundation_models.extensions.langchain import WatsonxLLM
+from ibm_watsonx_ai.metanames import GenTextParamsMetaNames as GenParams
+from langchain_ibm import WatsonxLLM
 
 from langchain_openai import ChatOpenAI
 
@@ -34,17 +33,13 @@ class ModelConnector(BaseModelConnector):
     def instantiate_model(self):
 
         if self.model_provider == 'watsonx':
-            model = Model(
-                model_id=self.model_type,
+
+            model = WatsonxLLM(
+                model_id=self.model_id,
+                url=self.model_endpoint,
+                project_id=self.project_id,
                 params=self.params,
-                credentials={
-                    "apikey": self.api_key,
-                    "url": self.model_endpoint
-                },
-                project_id=self.project_id
             )
-            # integrate with langchain Watsonx LLM model
-            model = WatsonxLLM(model=model)
 
             return model
 

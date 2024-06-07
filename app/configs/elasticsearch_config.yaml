@@ -3,7 +3,7 @@ WATSON_DISCOVERY_V2:
   passages:
     enabled: True
     per_document: True
-    max_per_document: 2
+    max_per_document: 1
     fields: ['subtitle', 'text']
-    find_answers: True
+    find_answers: False
     characters: 300

@@ -55,13 +55,13 @@ invoke_llm_options = {
     "LLM Analysis": [True, False],
     "LLM Draft Policy Generation": [False, True]
 }
+# with col3:
+#     invoke_llm_analysis = st.selectbox("Invoke LLM Analysis", invoke_llm_options['LLM Analysis'])
 with col3:
-    invoke_llm_analysis = st.selectbox("Invoke LLM Analysis", invoke_llm_options['LLM Analysis'])
-with col4:
-    if invoke_llm_analysis:
-        invoke_llm_generation = st.selectbox("Generate Draft Policy", invoke_llm_options['LLM Draft Policy Generation'])
-    else:
-        invoke_llm_generation = False
+    # if invoke_llm_analysis:
+    invoke_llm_generation = st.selectbox("Generate Draft Policy", invoke_llm_options['LLM Draft Policy Generation'])
+    # else:
+    #     invoke_llm_generation = False
 
 
 def get_most_relevant_discovery_passage(query, collection_id):
@@ -72,12 +72,13 @@ def get_most_relevant_discovery_passage(query, collection_id):
         collection_ids=[collection_id]
     )
     passages_list = discovery_connector.get_document_passages()
-    most_relevant_passage = parse_passage_texts(passages_list)[0]
+    passages = parse_passage_texts(passages_list)
+    final_passage = passages[0]
 
-    return most_relevant_passage
+    return final_passage
 
 
-def prompt_inputs(topic1, passage1, topic2, passage2):
+def prompt_inputs(topic1, passage1, topic2, passage2, topic3, query):
     """
     Temporary function for the policy comparator which takes two arguments, which is mapped to the input data.
     :param topic1: The topic/name of the argument to be passed into the prompt template.
@@ -86,11 +87,11 @@ def prompt_inputs(topic1, passage1, topic2, passage2):
     :param passage2: The 2nd passage that is passed as the 2nd comparator.
     :return: A dictionary that can be passed to a Langchain run command.
     """
-    return {topic1: passage1, topic2: passage2}
+    return {topic1: passage1, topic2: passage2, topic3: query}
 
 
 # Function to run Python script with selected option
-def get_comparison(prompt_file, topic1, passage_1, topic2, passage_2):
+def get_comparison(prompt_file, topic1, passage_1, topic2, passage_2, topic3, query):
     # get the model
     model_dict = get_model()
     model = model_dict['model']
@@ -103,7 +104,7 @@ def get_comparison(prompt_file, topic1, passage_1, topic2, passage_2):
     # instantiate model with prompt.
     llm_chain = LLMChain(prompt=prompt_template, llm=model)
     llm_analysis = llm_chain.invoke(
-        prompt_inputs(topic1, passage_1, topic2, passage_2)
+        prompt_inputs(topic1, passage_1, topic2, passage_2, topic3, query)
     )
 
     return {'model_name': model_name,
@@ -134,47 +135,51 @@ if st.button("Get Comparison"):
     passage2 = standard_text_cleaner.remove_special_characters(passage2)
     st.write(passage2)
 
-    if invoke_llm_analysis:
-        # set to the right provider task.
-        config["TASK"] = "TEXT_COMPARATOR"
+    # if invoke_llm_analysis:
+    #     # set to the right provider task.
+    #     config["TASK"] = "TEXT_COMPARATOR"
+    #     file_handler.write_config(config)
+
+    #     # Generate Comparison From the LLM.
+    #     st.subheader("LLM Analysis")
+    #     output_dict = get_comparison(prompt_file='compare_text.txt',
+    #                                  topic1='passage1',
+    #                                  passage_1=passage1,
+    #                                  topic2='passage2',
+    #                                  passage_2=passage2,
+    #                                  topic3='query',
+    #                                  query=query)
+    #     # parse the output to display.
+    #     model_used = output_dict['model_name']
+    #     llm_response = output_dict['llm_analysis']
+    #     # display llm and it's response.
+    #     markdown3 = f"**Analysis from {model_used}**"
+    #     st.markdown(markdown3)
+    #     st.write(llm_response)
+    # else:
+    #     st.subheader("Finished Analysis. Would you like to try another?")
+
+    if invoke_llm_generation:
+        config["TASK"] = "POLICY_GENERATOR"
         file_handler.write_config(config)
 
         # Generate Comparison From the LLM.
-        st.subheader("LLM Analysis")
-        output_dict = get_comparison(prompt_file='compare_text.txt',
-                                     topic1='passage1',
-                                     passage_1=passage1,
-                                     topic2='passage2',
-                                     passage_2=passage2)
+        st.subheader("LLM Policy Generation")
+        output_dict = get_comparison(prompt_file='generate_policy_guidance.txt',
+                                        topic1='VERSION_1',
+                                        passage_1=passage1,
+                                        topic2='VERSION_2',
+                                        passage_2=passage2,
+                                        topic3='query',
+                                        query=query)
         # parse the output to display.
         model_used = output_dict['model_name']
-        llm_response = output_dict['llm_analysis']
+        llm_generation = output_dict['llm_analysis']
         # display llm and it's response.
-        markdown3 = f"**Analysis from {model_used}**"
-        st.markdown(markdown3)
-        st.write(llm_response)
+        markdown4 = f"**Sample Policy Generation from {model_used}**"
+        st.markdown(markdown4)
+        st.write(llm_generation)
 
-        if invoke_llm_generation:
-            config["TASK"] = "POLICY_GENERATOR"
-            file_handler.write_config(config)
-
-            # Generate Comparison From the LLM.
-            st.subheader("LLM Policy Generation")
-            output_dict = get_comparison(prompt_file='generate_policy_guidance.txt',
-                                         topic1='VERSION_1',
-                                         passage_1=passage1,
-                                         topic2='VERSION_2',
-                                         passage_2=passage2)
-            # parse the output to display.
-            model_used = output_dict['model_name']
-            llm_generation = output_dict['llm_analysis']
-            # display llm and it's response.
-            markdown4 = f"**Sample Policy Generation from {model_used}**"
-            st.markdown(markdown4)
-            st.write(llm_generation)
-
-            st.subheader("Finished Analysis. Would you like to try another?")
-        else:
-            st.subheader("Finished Analysis. Would you like to try another?")
+        st.subheader("Finished Analysis. Would you like to try another?")
     else:
         st.subheader("Finished Analysis. Would you like to try another?")

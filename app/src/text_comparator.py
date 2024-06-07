@@ -25,7 +25,7 @@ import os
 file_handler = FileHandler()
 
 
-def prompt_inputs(topic1, passage1, topic2, passage2):
+def prompt_inputs(topic1, passage1, topic2, passage2, topic3, query):
     """
     Temporary function for the policy comparator which takes two arguments, which is mapped to the input data.
     :param topic1: The topic/name of the argument to be passed into the prompt template.
@@ -34,7 +34,7 @@ def prompt_inputs(topic1, passage1, topic2, passage2):
     :param passage2: The 2nd passage that is passed as the 2nd comparator.
     :return: A dictionary that can be passed to a Langchain run command.
     """
-    return {topic1: passage1, topic2: passage2}
+    return {topic1: passage1, topic2: passage2, topic3: query}
 
 
 def prep_passages_for_llms(formatted_json, clean_passages=True):
@@ -78,7 +78,11 @@ def prep_passages_for_llms(formatted_json, clean_passages=True):
     return output
 
 
-def run_text_comparator(use_existing_outputs=True, invoke_llm_analysis=True, invoke_llm_generation=False):
+def run_text_comparator(
+        use_existing_outputs=False, 
+        invoke_llm_analysis=False,
+        invoke_llm_generation=True
+        ):
     """
     A function to run the policy comparator.
     """
@@ -107,10 +111,12 @@ def run_text_comparator(use_existing_outputs=True, invoke_llm_analysis=True, inv
                 save_output=True
             )
 
+        file_handler.get_config('models_config.yaml')
+        config = file_handler.config
+
         if invoke_llm_analysis:
             # Ensure the write LLM config is used for the comparison.
-            file_handler.get_config('models_config.yaml')
-            config = file_handler.config
+            
             config["TASK"] = "TEXT_COMPARATOR"
             file_handler.write_config(config)
 
@@ -146,7 +152,7 @@ def run_text_comparator(use_existing_outputs=True, invoke_llm_analysis=True, inv
                 passage_collection2.append(passage_2)
 
                 llm_analysis = llm_chain.invoke(
-                    prompt_inputs('passage1', passage_1, 'passage2', passage_2)
+                    prompt_inputs('passage1', passage_1, 'passage2', passage_2, 'query', query)
                 )
                 # As the llm_chain.invoke function returns a dict with the input variables and the text returned by llm,
                 # we will only keep the text that is returned.
@@ -166,47 +172,67 @@ def run_text_comparator(use_existing_outputs=True, invoke_llm_analysis=True, inv
                 output_file_name = f'text_comparator_{model_name}'
                 file_handler.save_df_to_csv(df=df, file_name=output_file_name)
 
-            if invoke_llm_generation:
-                # Ensure the write LLM config is used for the policy generator.
-                config["TASK"] = "POLICY_GENERATOR"
-                file_handler.write_config(config)
-                """Second LLM analysis."""
-                # Get the prompt template for the second invocation of the llm.
-                prompt_file2 = file_handler.get_prompt_template(file_name='generate_policy_guidance.txt')
-                prompt_template2 = PromptTemplate.from_template(prompt_file2)
+        if invoke_llm_generation:
+            # Ensure the write LLM config is used for the policy generator.
+            config["TASK"] = "POLICY_GENERATOR"
+            file_handler.write_config(config)
+            
+            # get the model
+            model_dict = get_model()
+            model = model_dict['model']
+            model_name = model_dict['name']
 
-                # instantiate model with prompt.
-                llm_chain = LLMChain(prompt=prompt_template2, llm=model)
+            # get the collections and queries.
+            llm_data = prep_passages_for_llms(discovery_output)
 
-                # run the llm for second layer of processing on all passages.
-                llm_generation = []
-                print("Invoking LLM for Generation")
-                for i in range(0, len(queries)):
-                    llm_analysis = llm_chain.invoke(
-                        prompt_inputs('VERSION_1', passages_collection1[i], 'VERSION_2', passage_collection2[i])
-                    )
-                    # As the llm_chain.invoke function returns a dict with the input variables and the text returned
-                    # by llm, we will only keep the text that is returned.
-                    llm_generation.append(llm_analysis['text'])
+            # Get the prompt template for the second invocation of the llm.
+            prompt_file2 = file_handler.get_prompt_template(file_name='generate_policy_guidance.txt')
+            prompt_template2 = PromptTemplate.from_template(prompt_file2)
 
-                df = pd.DataFrame(
-                    {
-                                   'query': queries,
-                                   'eu_maternity_passage': passages_collection1,
-                                   'uk_maternity_passage': passage_collection2,
-                                   'llm_analysis': llm_analyses,
-                                   'generated_guidance': llm_generation
-                    }
+            # instantiate model with prompt.
+            llm_chain = LLMChain(prompt=prompt_template2, llm=model)
+
+            # run the llm on all passages.
+            """THIS IS TEMPORARY CODE THAT NEEDS TO BE GENERALIZABLE FOR MORE THAN TWO PASSAGES"""
+            llm_analyses = []
+            passages_collection1 = []
+            passage_collection2 = []
+            queries = list(llm_data.keys())
+
+            # run the llm for second layer of processing on all passages.
+            llm_generation = []
+            print("Invoking LLM for Generation")
+            for i, query in enumerate(queries):
+                # prepare the passages by extracting it from the dict(list).
+                passage_1 = llm_data[query][0]
+                passage_2 = llm_data[query][1]
+                passages_collection1.append(passage_1)
+                passage_collection2.append(passage_2)
+
+                llm_analysis = llm_chain.invoke(
+                    prompt_inputs('VERSION_1', passages_collection1[i], 'VERSION_2', passage_collection2[i], 'query', query)
                 )
+                # As the llm_chain.invoke function returns a dict with the input variables and the text returned
+                # by llm, we will only keep the text that is returned.
+                llm_generation.append(llm_analysis['text'])
 
-                output_file_name = f'text_comparator_{model_name}'
-                file_handler.save_df_to_csv(df=df, file_name=output_file_name)
+            df = pd.DataFrame(
+                {
+                                'query': queries,
+                                'eu_maternity_passage': passages_collection1,
+                                'uk_maternity_passage': passage_collection2,
+                                'generated_guidance': llm_generation
+                }
+            )
+
+            output_file_name = f'text_comparator_{model_name}'
+            file_handler.save_df_to_csv(df=df, file_name=output_file_name)
 
         else:
             llm_data = prep_passages_for_llms(discovery_output)
 
             passages_collection1 = []
-            passage_collection2 = []
+            passages_collection2 = []
             queries = list(llm_data.keys())
 
             print("Invoking LLM for Analysis")
@@ -215,15 +241,19 @@ def run_text_comparator(use_existing_outputs=True, invoke_llm_analysis=True, inv
                 passage_1 = llm_data[query][0]
                 passage_2 = llm_data[query][1]
                 passages_collection1.append(passage_1)
-                passage_collection2.append(passage_2)
+                passages_collection2.append(passage_2)
 
             df = pd.DataFrame(
                 {
                     'query': queries,
                     'eu_maternity_passage': passages_collection1,
-                    'uk_maternity_passage': passage_collection2
+                    'uk_maternity_passage': passages_collection2
                 }
             )
 
             output_file_name = f'text_comparator'
             file_handler.save_df_to_csv(df=df, file_name=output_file_name)
+
+    file_handler.get_config('models_config.yaml')
+    config = file_handler.config
+    config["TASK"] = "TEXT_COMPARATOR"

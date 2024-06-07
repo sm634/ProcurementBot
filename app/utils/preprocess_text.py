@@ -14,8 +14,9 @@ class StandardTextCleaner:
     @staticmethod
     def remove_special_characters(text,
                                   remove_markdown=True,
-                                  remove_special_chars=True,
+                                  remove_special_chars=False,
                                   remove_brackets=True,
+                                  remove_numberings=False,
                                   remove_non_english=False):
         # remove markdown
         if remove_markdown:
@@ -28,6 +29,10 @@ class StandardTextCleaner:
         # Remove brackets
         if remove_brackets:
             text = text.replace("{", "").replace("}", "")
+
+        # Remove numberings of the text.
+        if remove_numberings:
+            text = re.sub(r'(\d)\.', '', text)
 
         # Remove non-English characters
         if remove_non_english:

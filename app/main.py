@@ -29,11 +29,11 @@ def main():
         run_article_redflag_comparator()
     elif task == 'preprocess_article':
         run_preprocess_pipeline(use_standard_cleaner=False, use_denoiser=True)
-    elif task == 'text_comparator':
+    elif task == 'text_comparator' or task == 'policy_generator':
         llm_analysis = arguments_config['TEXT_COMPARATOR']['INVOKE_LLM_ANALYSIS']
         llm_generation = arguments_config['TEXT_COMPARATOR']['INVOKE_LLM_GENERATION']
-        run_text_comparator(invoke_llm_analysis=llm_analysis,
-                            invoke_llm_generation=llm_generation)
+        run_text_comparator(invoke_llm_analysis=False,
+                            invoke_llm_generation=True)
     elif task == 'embeddings_comparator':
         llm_analysis = arguments_config['EMBEDDINGS_COMPARATOR']['INVOKE_LLM_ANALYSIS']
         llm_generation = arguments_config['EMBEDDINGS_COMPARATOR']['INVOKE_LLM_GENERATION']

@@ -106,13 +106,14 @@ def parse_passage_texts(passage_list):
     without associated metadata in a list.
     """
     passage_texts_list = []
-    for i in range(0, len(passage_list)):
+    for i in range(0, len(passage_list[0])):
+
         try:
             text = passage_list[0][i]['passage_text']
             passage_texts_list.append(text)
         except IndexError:
             pass
-    
+
     return passage_texts_list
 
 
