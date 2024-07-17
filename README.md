@@ -35,7 +35,7 @@ pip install -r requirements.txt
 1. Navigate to the parent directory of the repo.
 
 ```
-cd ...\ELEMENTARY_WATSONX
+cd ...\Elementary_WatsonX
 ```
 
 2. Run the following conda command:
