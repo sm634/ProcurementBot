@@ -1,4 +1,4 @@
-name: policy_generator
+name: elementary_watsonx_env
 channels:
   - defaults
 dependencies:

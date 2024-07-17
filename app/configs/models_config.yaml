@@ -216,7 +216,7 @@ WATSONX:
     decoding_method: greedy
     max_tokens: 300
     min_tokens: 0
-    model_type: meta-llama/llama-3-70b-instruct
+    model_type: GRANITE_13B_CHAT_V2
     random_seed: null
     repetition_penalty: 1
     return_options: null
