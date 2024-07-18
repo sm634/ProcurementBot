@@ -1,27 +1,13 @@
-import pandas as pd
+from utils.webcrawl import get_webpage_texts
+from utils.create_embeddings import chunk_texts_list, MiniLML6V2EmbeddingFunction
+from connectors.vector_db_connector import MilvusConnector
 
-summary_classification = pd.read_csv(
-    "C:/Users/SafalMukhia/projects/LLM-AAP/app/data/output/complaints_analysis_classification_summary.csv"
-)
-raw_classification = pd.read_csv(
-    "C:/Users/SafalMukhia/projects/LLM-AAP/app/data/output/complaints_analysis_classification_raw.csv"
-)
 
-cols = ['Unnamed: 0',
-        'Date received',
-        'GRANITE_13B_CHAT_V2_category_classification',
-        'LLAMA_2_70B_CHAT_criteria_classification',
-        'GRANITE_13B_CHAT_V2_sentiment_classification']
+# instantiate vector db
+milvus_conn = MilvusConnector()
 
-summary_classification = summary_classification[cols]
-raw_classification = raw_classification[cols]
+COLLECTION_NAME = 'test_collection'
 
-df_concat = pd.concat([raw_classification, summary_classification], axis=0).drop_duplicates(inplace=False)
+has_collection = milvus_conn.check_collection(COLLECTION_NAME)
 
-breakpoint()
-
-df_concat['Complaint Text'] = raw_classification['Consumer complaint narrative']
-df_concat['Summary_for_raw_classification'] = raw_classification['GRANITE_13B_CHAT_V2_summary']
-df_concat['Summary_for_summary_classification'] = summary_classification['GRANITE_13B_CHAT_V2_summary']
-
-df_concat.to_csv("data/output/summary_vs_raw_classification_output.csv")
+print(has_collection)
