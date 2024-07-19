@@ -1,13 +1,9 @@
-from utils.webcrawl import get_webpage_texts
-from utils.create_embeddings import chunk_texts_list, MiniLML6V2EmbeddingFunction
-from connectors.vector_db_connector import MilvusConnector
 
 
-# instantiate vector db
-milvus_conn = MilvusConnector()
-
-COLLECTION_NAME = 'test_collection'
-
-has_collection = milvus_conn.check_collection(COLLECTION_NAME)
-
-print(has_collection)
+def parse_uploaded_file():
+    if uploaded_file is not None:
+        # To read file as string
+        file_content = uploaded_file.read().decode("utf-8")
+        # Get the list of FAQs in a list.
+        questions_list = file_content.split(',')
+        return questions_list

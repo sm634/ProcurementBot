@@ -16,9 +16,7 @@ def main():
     task = config['TASK'].lower()
     print("Running task: ", task)
     if task == 'create_knowledge_base':
-        create_knowledge_base(
-            collection_name='test_collection',
-            subject='test documents')
+        create_knowledge_base()
 
     print("Task Complete")
 

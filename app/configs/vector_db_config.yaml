@@ -6,6 +6,4 @@ MILVUS:
     params: {}
   SEARCH_PARAMS:
     metric_type: COSINE
-    offset: 0
-    ignore_growing: False
-    params: {}
+    params: {"nprobe": 10}

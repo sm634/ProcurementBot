@@ -1,84 +1,30 @@
 import streamlit as st
-from utils.files_handler import FileHandler
-from src.preprocess_pipeline import StandardTextCleaner
 
-from utils.discovery_response_handler import parse_passage_texts
-from connectors.elasticsearch_connector import WatsonDiscoveryV2Connector
+import pandas as pd
+import time
+
+from utils.files_handler import FileHandler
+from connectors.vector_db_connector import MilvusConnector
 
 from langchain.prompts import PromptTemplate
 from langchain.chains import LLMChain
 from utils.models_funcs import get_model
 
+## SET UP
 file_handler = FileHandler()
 file_handler.get_config()
 config = file_handler.config
+client = MilvusConnector()
 
-standard_text_cleaner = StandardTextCleaner()
+def parse_uploaded_file():
+    if uploaded_file is not None:
+        # To read file as string
+        file_content = uploaded_file.read().decode("utf-8")
+        # Get the list of FAQs in a list.
+        questions_list = file_content.split('\n')
+        return questions_list
 
-# Get collections and queries json.
-file_handler.get_queries_from_json('maternity_cover_queries.json')
-queries_json: dict = file_handler.queries_json
-
-# store the metadata variables, which can be used to display certain answers.
-queries = queries_json['queries']
-collections_names = list(queries_json['collections'])
-
-# Define configuration options
-config_options = {
-    "Queries": queries,
-    "Collections": collections_names
-}
-
-# Streamlit UI components
-st.title("Demo Policy Comparator")
-
-# create a subheading
-st.subheader("Collections to Use")
-
-# Create a container for the layout
-col1, col2 = st.columns([1, 1])
-# Text on the left
-with col1:
-    collection_1 = st.selectbox("Collection 1", config_options['Collections'])
-
-# Text on the right
-with col2:
-    collection_2 = st.selectbox("Collection 2", config_options['Collections'])
-
-st.subheader("Query to Run")
-# the config needs to be updated based on what is selected in the UI here.
-queries_selector = st.selectbox("Queries", config_options['Queries'])
-
-# We will also add config options for arguments.
-col3, col4 = st.columns([1, 1])
-invoke_llm_options = {
-    "LLM Analysis": [True, False],
-    "LLM Draft Policy Generation": [False, True]
-}
-# with col3:
-#     invoke_llm_analysis = st.selectbox("Invoke LLM Analysis", invoke_llm_options['LLM Analysis'])
-with col3:
-    # if invoke_llm_analysis:
-    invoke_llm_generation = st.selectbox("Generate Draft Policy", invoke_llm_options['LLM Draft Policy Generation'])
-    # else:
-    #     invoke_llm_generation = False
-
-
-def get_most_relevant_discovery_passage(query, collection_id):
-    """A function that takes in the selected query and runs that to return the relevant passages from Discovery"""
-    discovery_connector = WatsonDiscoveryV2Connector()
-    discovery_connector.query_response(
-        query=query,
-        collection_ids=[collection_id]
-    )
-    passages_list = discovery_connector.get_document_passages()
-    passages = parse_passage_texts(passages_list)
-    final_passage = passages[0]
-
-    return final_passage
-
-
-def prompt_inputs(topic1, passage1, topic2, passage2, topic3, query):
+def prompt_inputs(topic1, passages, topic2, question):
     """
     Temporary function for the policy comparator which takes two arguments, which is mapped to the input data.
     :param topic1: The topic/name of the argument to be passed into the prompt template.
@@ -87,11 +33,10 @@ def prompt_inputs(topic1, passage1, topic2, passage2, topic3, query):
     :param passage2: The 2nd passage that is passed as the 2nd comparator.
     :return: A dictionary that can be passed to a Langchain run command.
     """
-    return {topic1: passage1, topic2: passage2, topic3: query}
+    return {topic1: passages, topic2: question}
 
 
-# Function to run Python script with selected option
-def get_comparison(prompt_file, topic1, passage_1, topic2, passage_2, topic3, query):
+def faq_generator_setup(prompt_file):
     # get the model
     model_dict = get_model()
     model = model_dict['model']
@@ -101,61 +46,176 @@ def get_comparison(prompt_file, topic1, passage_1, topic2, passage_2, topic3, qu
     prompt_file = file_handler.get_prompt_template(file_name=prompt_file)
     prompt_template = PromptTemplate.from_template(prompt_file)
 
+    return{
+        'model': model,
+        'model_name': model_name,
+        'prompt_template': prompt_template
+    }
+
+def get_faq_answer(model, prompt_template, topic1, passages, topic2, question):
+
     # instantiate model with prompt.
     llm_chain = LLMChain(prompt=prompt_template, llm=model)
-    llm_analysis = llm_chain.invoke(
-        prompt_inputs(topic1, passage_1, topic2, passage_2, topic3, query)
+    llm_response = llm_chain.invoke(
+        prompt_inputs(topic1, passages, topic2, question)
     )
 
-    return {'model_name': model_name,
-            'llm_analysis': llm_analysis['text']}
+    return {
+        'llm_response': llm_response['text']
+    }
 
+# store the metadata variables, which can be used to display certain answers.
+collections_names = client.list_collections()
 
-# Button to run the script
-if st.button("Get Comparison"):
+# Define configuration options
+config_options = {
+    "Collections": collections_names
+}
+
+# Streamlit UI components
+st.title("Elementary WatsonX APP")
+st.write("A tool to accelerate the creation of FAQ answers on Watsonx.Governance Product.")
+
+# create a subheading
+st.subheader("Collections to Search")
+
+collection = st.selectbox("Collection", config_options['Collections'])
+
+st.subheader("Search with a question, or upload a file of queries")
+col1, col2 = st.columns([1, 1])
+
+# with col1:
+query = st.text_input("Question or Query")
+if st.button("Generate FAQ Answer") and query is not None:
     st.subheader("Retrieving Documents")
-    # set the selected values to use.
-    collection_id1 = queries_json['collections'][collection_1]
-    collection_id2 = queries_json['collections'][collection_2]
-    query = queries_selector
 
-    # Retrieve and show Passage 1.
-    markdown1 = f"**PASSAGE FROM {collection_1} SEARCH**"
-    st.markdown(markdown1)
-    # show the first passage returned.
-    passage1 = get_most_relevant_discovery_passage(query=query, collection_id=collection_id1)
-    passage1 = standard_text_cleaner.remove_special_characters(passage1)
-    st.write(passage1)
+    if collection == 'test_collection':
+        # retrieve data.
+        results_dict = client.search(
+            collection_name=collection,
+            query=query,
+            fields=["text", "url"],
+            anns_field='embeddings'
+        )
+        results = results_dict["text"]
+        urls = results_dict["url"]
 
-    # Retrieve and show Passage 2.
-    markdown2 = f"**PASSAGE FROM {collection_2} SEARCH**"
-    st.markdown(markdown2)
-    # show the first passage returned.
-    passage2 = get_most_relevant_discovery_passage(query=query, collection_id=collection_id2)
-    passage2 = standard_text_cleaner.remove_special_characters(passage2)
-    st.write(passage2)
+        input_passage = ""
+        for i, text in enumerate(results):
+            input_passage += f"Passage {i + 1}\n"
+            input_passage += text + "\n"
+            st.write(f"Document {i+1}")
+            st.write(text)
+            st.write(f"Source: {urls[i]}")
 
-    if invoke_llm_generation:
-        config["TASK"] = "POLICY_GENERATOR"
-        file_handler.write_config(config)
+    # retrieve data.
+    results_dict = client.search(
+        collection_name=collection,
+        query=query,
+        fields=["text", "subject"]
+    )
+    results = results_dict["text"]
 
-        # Generate Comparison From the LLM.
-        st.subheader("LLM Policy Generation")
-        output_dict = get_comparison(prompt_file='generate_policy_guidance.txt',
-                                        topic1='VERSION_1',
-                                        passage_1=passage1,
-                                        topic2='VERSION_2',
-                                        passage_2=passage2,
-                                        topic3='query',
-                                        query=query)
-        # parse the output to display.
-        model_used = output_dict['model_name']
-        llm_generation = output_dict['llm_analysis']
-        # display llm and it's response.
-        markdown4 = f"**Sample Policy Generation from {model_used}**"
-        st.markdown(markdown4)
-        st.write(llm_generation)
+    input_passage = ""
+    for i, text in enumerate(results):
+        input_passage += f"Passage {i + 1}\n"
+        input_passage += text + "\n"
+        st.write(f"Document {i+1}")
+        st.write(text)
+    
+    # set up model and prompt
+    faq_setup = faq_generator_setup(prompt_file='generate_answer.txt')
+    model = faq_setup['model']
+    model_name = faq_setup['model_name']
+    prompt_template = faq_setup['prompt_template']
 
-        st.subheader("Finished Analysis. Would you like to try another?")
-    else:
-        st.subheader("Finished Analysis. Would you like to try another?")
+    model_response = get_faq_answer(
+        model=model,
+        prompt_template=prompt_template,
+        topic1='passages',
+        passages=input_passage,
+        topic2='question',
+        question=query
+    )
+    st.subheader(f"Model {model_name} Answer:")
+    st.write(model_response["llm_response"])
+
+else:
+    st.write("Please insert a question.")
+
+# process logic for uploaded files.
+uploaded_file = st.file_uploader("Upload a file with the FAQs", type=["txt", "csv"])
+if st.button("Generate FAQ Answers List from File"):
+
+    # set up for task with config
+    config["TASK"] = "GENERATE_FAQ_ANSWERS"
+    file_handler.write_config(config)
+
+    # set up model and prompt
+    faq_setup = faq_generator_setup(prompt_file='generate_answer.txt')
+    model = faq_setup['model']
+    model_name = faq_setup['model_name']
+    prompt_template = faq_setup['prompt_template']
+
+    st.subheader("Generating FAQ answers into list")
+    faq_document = parse_uploaded_file()
+    st.write("Generating responses for the questions provided below:")
+    st.write(faq_document)
+
+    # prepare output fields.
+    questions = []
+    passages = []
+    llm_answers = []
+
+    # for progress bar
+    progress_bar = st.progress(0)
+    n_iterations = len(faq_document)
+
+    for i, query in enumerate(faq_document):
+
+        # update progress bar
+        progress_percentage = (i + 1) / n_iterations
+        progress_bar.progress(progress_percentage, f'Answering question {i + 1}')
+
+        # retrieve data.
+        results_dict = client.search(
+            collection_name=collection,
+            query=query,
+            fields=["text"]
+        )
+        results = results_dict["text"]
+        
+        input_passage = ""
+        for i, text in enumerate(results):
+            input_passage += f"Passage {i + 1}\n"
+            input_passage += text + "\n"
+
+        model_response = get_faq_answer(
+            model=model,
+            prompt_template=prompt_template,
+            topic1='passages',
+            passages=input_passage,
+            topic2='question',
+            question=query
+        )
+
+        questions.append(query.replace("\n", "").replace(",", "").replace('\r', ''))
+        passages.append(input_passage.replace("\n", "").replace(",", "").replace('\r', ''))
+        llm_answers.append(model_response["llm_response"].replace("\n", "").replace(",", "").replace('\r', ''))
+
+        time.sleep(0.1) 
+
+    # prepare output dataframe
+    generation_col_name = model_name + "_answer"
+    df = pd.DataFrame(
+        {
+            "question": questions,
+            "retrieved_document_passages": passages,
+            generation_col_name: llm_answers
+        }
+    )
+
+    output_file_name = f'faq_answers_{model_name}'
+    file_handler.save_df_to_csv(df=df, file_name=output_file_name)
+
+    st.subheader("Task Complete. Output produced.")

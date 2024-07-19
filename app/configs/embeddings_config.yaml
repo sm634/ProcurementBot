@@ -1,0 +1,10 @@
+EMBEDDING_MODEL: 'sentence-transformers/all-MiniLM-L6-v2'
+MODEL_PARAMS:
+  dimension: 384
+CHUNKER: langchain
+LANGCHAIN_SPLITTER:
+  splitter: RecursiveCharacterTextSplitter 
+  chunking_params:
+    chunk_size: 1000
+    chunk_overlap: 100
+    length_function: len

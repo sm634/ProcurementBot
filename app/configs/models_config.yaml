@@ -15,3 +15,17 @@ WATSONX:
     top_k: 5
     top_p: 1
     truncate_input_tokens: null
+  GENERATE_FAQ_ANSWERS:
+    decoding_method: greedy
+    max_tokens: 500
+    min_tokens: 0
+    model_type: GRANITE_13B_CHAT_V2
+    random_seed: null
+    repetition_penalty: 1
+    return_options: null
+    stop_sequences: null
+    temperature: 0.0
+    time_limit: null
+    top_k: 5
+    top_p: 1
+    truncate_input_tokens: null

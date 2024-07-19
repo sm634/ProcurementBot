@@ -44,30 +44,10 @@ class BaseModelConnector:
             # get the credentials
             self.api_key = os.environ['OPENAI_API_KEY']
 
-            if self.task == 'text_classifier':
-                self.provider_task = self.config['OPENAI']['TEXT_CLASSIFIER']
-            elif self.task == 'preprocess_article':
-                self.provider_task = self.config['OPENAI']['PREPROCESS_ARTICLE']
-            elif self.task == 'text_comparator':
-                self.provider_task = self.config['OPENAI']['TEXT_COMPARATOR']
-            elif self.task == 'embeddings_comparator':
-                self.provider_task = self.config['OPENAI']['EMBEDDINGS_COMPARATOR']
-            elif self.task == 'redflag_article_comparator':
-                self.provider_task = self.config['OPENAI']['REDFLAG_ARTICLE_COMPARATOR']
-            elif self.task == 'extract_fields':
-                self.provider_task = self.config['OPENAI']['EXTRACT_FIELDS']
-            elif self.task == 'summarizer':
-                self.provider_task = self.config['OPENAI']['SUMMARIZER']
-            elif self.task == 'sentiment_classifier':
-                self.provider_task = self.config['OPENAI']['SENTIMENT_CLASSIFIER']
-            elif self.task == 'complaints_analyser':
-                self.provider_task = self.config['OPENAI']['COMPLAINTS_ANALYSER']
-            elif self.task == 'complaint_category_classifier':
-                self.provider_task = self.config['OPENAI']['COMPLAINT_CATEGORY_CLASSIFIER']
-            elif self.task == 'complaint_criteria_classifier':
-                self.provider_task = self.config['OPENAI']['COMPLAINT_CRITERIA_CLASSIFIER']
-            elif self.task == 'policy_generator':
-                self.provider_task = self.config['OPENAI']['POLICY_GENERATOR']
+            if self.task == 'create_knowledge_base':
+                self.provider_task = self.config['OPENAI']['CREATE_KNOWLEDGE_BASE']
+            elif self.task == 'generate_faq_answers':
+                self.provider_task = self.config['OPENAI']['GENERATE_FAQ_ANSWERS']
 
         elif self.model_provider == 'watsonx':
             # get the watsonx credentials
@@ -75,30 +55,10 @@ class BaseModelConnector:
             self.project_id = os.environ['PROJECT_ID']
             self.model_endpoint = os.environ['MODEL_ENDPOINT']
 
-            if self.task == 'text_classifier':
-                self.provider_task = self.config['WATSONX']['TEXT_CLASSIFIER']
-            elif self.task == 'preprocess_article':
-                self.provider_task = self.config['WATSONX']['PREPROCESS_ARTICLE']
-            elif self.task == 'text_comparator':
-                self.provider_task = self.config['WATSONX']['TEXT_COMPARATOR']
-            elif self.task == 'embeddings_comparator':
-                self.provider_task = self.config['WATSONX']['EMBEDDINGS_COMPARATOR']
-            elif self.task == 'redflag_article_comparator':
-                self.provider_task = self.config['WATSONX']['REDFLAG_ARTICLE_COMPARATOR']
-            elif self.task == 'extract_fields':
-                self.provider_task = self.config['WATSONX']['EXTRACT_FIELDS']
-            elif self.task == 'summarizer':
-                self.provider_task = self.config['WATSONX']['SUMMARIZER']
-            elif self.task == 'sentiment_classifier':
-                self.provider_task = self.config['WATSONX']['SENTIMENT_CLASSIFIER']
-            elif self.task == 'complaints_analyser':
-                self.provider_task = self.config['WATSONX']['COMPLAINTS_ANALYSER']
-            elif self.task == 'complaint_category_classifier':
-                self.provider_task = self.config['WATSONX']['COMPLAINT_CATEGORY_CLASSIFIER']
-            elif self.task == 'complaint_criteria_classifier':
-                self.provider_task = self.config['WATSONX']['COMPLAINT_CRITERIA_CLASSIFIER']
-            elif self.task == 'policy_generator':
-                self.provider_task = self.config['WATSONX']['POLICY_GENERATOR']
+            if self.task == 'create_knowledge_base':
+                self.provider_task = self.config['WATSONX']['CREATE_KNOWLEDGE_BASE']
+            elif self.task == 'generate_faq_answers':
+                self.provider_task = self.config['WATSONX']['GENERATE_FAQ_ANSWERS']
         else:
             raise
 
