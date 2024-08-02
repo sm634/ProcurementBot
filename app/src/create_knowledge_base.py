@@ -7,7 +7,7 @@ def create_knowledge_base(
         db='Milvus',
         collection_name='watsonx_gov_collection_urls',
         subject='Watsonx.gov Documents with urls',
-        websites_file='watsonx.gov.txt',
+        websites_file='watsonx.gov.full.txt',
         custom_schema=True
     ):
     """

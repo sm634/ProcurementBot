@@ -1,4 +1,5 @@
 import streamlit as st
+import time
 
 import pandas as pd
 import time
@@ -73,8 +74,9 @@ config_options = {
 }
 
 # Streamlit UI components
-st.title("Elementary WatsonX APP")
-st.write("A tool to accelerate the creation of FAQ answers on Watsonx.Governance Product.")
+st.title("WatsonX SmartFind")
+st.subheader("Accelerate the finding of sources and answers to your questsions on WatsonX Products.")
+st.write("A tool created by Safal Mukhia, Specialty Architect, CSM (safal.mukhia@ibm.com).")
 
 # create a subheading
 st.subheader("Collections to Search")
@@ -86,35 +88,18 @@ col1, col2 = st.columns([1, 1])
 
 # with col1:
 query = st.text_input("Question or Query")
-if st.button("Generate FAQ Answer") and query is not None:
+if st.button("Retrieve Sources and Answer") and query is not None:
     st.subheader("Retrieving Documents")
-
-    if collection == 'test_collection':
-        # retrieve data.
-        results_dict = client.search(
-            collection_name=collection,
-            query=query,
-            fields=["text", "url"],
-            anns_field='embeddings'
-        )
-        results = results_dict["text"]
-        urls = results_dict["url"]
-
-        input_passage = ""
-        for i, text in enumerate(results):
-            input_passage += f"Passage {i + 1}\n"
-            input_passage += text + "\n"
-            st.write(f"Document {i+1}")
-            st.write(text)
-            st.write(f"Source: {urls[i]}")
 
     # retrieve data.
     results_dict = client.search(
         collection_name=collection,
         query=query,
-        fields=["text", "subject"]
+        fields=["text", "url"],
+        anns_field='embeddings'
     )
     results = results_dict["text"]
+    urls = results_dict["url"]
 
     input_passage = ""
     for i, text in enumerate(results):
@@ -122,9 +107,36 @@ if st.button("Generate FAQ Answer") and query is not None:
         input_passage += text + "\n"
         st.write(f"Document {i+1}")
         st.write(text)
+        st.write(f"Source: {urls[i]}")
+
+    # # retrieve data.
+    # results_dict = client.search(
+    #     collection_name=collection,
+    #     query=query,
+    #     fields=["text", "subject"]
+    # )
+    # results = results_dict["text"]
+
+    # input_passage = ""
+    # for i, text in enumerate(results):
+    #     input_passage += f"Passage {i + 1}\n"
+    #     input_passage += text + "\n"
+    #     st.write(f"Document {i+1}")
+    #     st.write(text)
     
     # set up model and prompt
-    faq_setup = faq_generator_setup(prompt_file='generate_answer.txt')
+    if collection.lower() == 'watsonx_gov_collection':
+        prompt_file_name = 'generate_watsonx_gov_answer.txt'
+    elif collection.lower() == 'classic_watsonx_assistance_collection':
+        prompt_file_name = 'generate_classic_watsonx_assistant_answer.txt'
+    elif collection.lower() == 'watsonx_assistant_collection':
+        prompt_file_name = 'generate_watsonx_assistant_answer.txt'
+    elif collection.lower() == 'watsonx_ai_collection':
+        prompt_file_name = 'generate_watsonx_ai_answer.txt'
+    elif collection.lower() == 'watsonx_data_collection':
+        prompt_file_name = 'generate_watsonx_data_answer.txt'
+
+    faq_setup = faq_generator_setup(prompt_file=prompt_file_name)
     model = faq_setup['model']
     model_name = faq_setup['model_name']
     prompt_template = faq_setup['prompt_template']
@@ -144,8 +156,10 @@ else:
     st.write("Please insert a question.")
 
 # process logic for uploaded files.
-uploaded_file = st.file_uploader("Upload a file with the FAQs", type=["txt", "csv"])
-if st.button("Generate FAQ Answers List from File"):
+uploaded_file = st.file_uploader("Upload a file with the set of questions you'd like answers to", type=["txt", "csv"])
+if st.button("Generate Answers List from File"):
+
+    t1 = time.time()
 
     # set up for task with config
     config["TASK"] = "GENERATE_FAQ_ANSWERS"
@@ -219,3 +233,7 @@ if st.button("Generate FAQ Answers List from File"):
     file_handler.save_df_to_csv(df=df, file_name=output_file_name)
 
     st.subheader("Task Complete. Output produced.")
+
+    t2 = time.time() - t1
+
+    st.write(f"The task took {t2: .3f} seconds")

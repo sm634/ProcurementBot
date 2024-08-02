@@ -7,3 +7,9 @@ EXTRACT_FIELDS:
 TEXT_COMPARATOR:
   INVOKE_LLM_ANALYSIS: true
   INVOKE_LLM_GENERATION: true
+CREATE_KNOWLEDGE_BASE:
+  DB: 'Milvus'
+  COLLECTION_NAME: 'classic_watsonx_assistant_collection'
+  SUBJECT: 'Classic Watsonx Assistant with URLS'
+  WEBSITE_FILE: 'classic_watsonx_assistant.txt'
+  CUSTOM_SCHEMA: true
