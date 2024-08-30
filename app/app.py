@@ -127,7 +127,7 @@ if st.button("Retrieve Sources and Answer") and query is not None:
     # set up model and prompt
     if collection.lower() == 'watsonx_gov_collection':
         prompt_file_name = 'generate_watsonx_gov_answer.txt'
-    elif collection.lower() == 'classic_watsonx_assistance_collection':
+    elif collection.lower() == 'classic_watsonx_assistant_collection':
         prompt_file_name = 'generate_classic_watsonx_assistant_answer.txt'
     elif collection.lower() == 'watsonx_assistant_collection':
         prompt_file_name = 'generate_watsonx_assistant_answer.txt'

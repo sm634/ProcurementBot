@@ -1,0 +1,26 @@
+What is watsonx.governance?
+What are the benefits of watsonx.governance?
+What are the components of watsonx.governance?
+What ethical concerns are covered by watsonx.governance?
+How can watsonx.governance help achieve responsible AI?
+How can I extend watsonx.governance?
+Which machine learning providers does Watson OpenScale support?
+What types of data do you need to provide for your model to watsonx.governance?
+What types of evaluations can you configure for your model?
+What is bias?
+What is direct versus indirect bias?
+How can you ensure that your  model is free from bias?
+How do you check for bias?
+How do you evaluate whether the model is fair?
+How can you fix direct and indirect bias?
+How do you monitor your model for fairness, quality, and drift?
+How can you trace the origin of the training data?
+How can you measure the accuracy of your model predictions?
+What are the supported drift metrics?
+How do you detect drops in accuracy and data consistency in a model?
+How do you manage risk in watsonx.governance?
+How do you detect and mitigate risk in watsonx.governance?
+How do you maintain compliance with AI regulations?
+How can you identify gaps between your current and potential AI regulations?
+What roles are essential for AI governance?
+How can you use watsonx.governance to establish accountability throughout the AI lifecycle?
