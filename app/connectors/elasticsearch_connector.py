@@ -1,9 +1,15 @@
 from ibm_watson import DiscoveryV2
 from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
+
+from elasticsearch import Elasticsearch
+from sentence_transformers import SentenceTransformer
+
 from dotenv import load_dotenv
 import os
 from typing import List
 from utils.files_handler import FileHandler
+import json
+import time
 
 
 class WatsonDiscoveryV2Connector:
@@ -126,3 +132,373 @@ class WatsonDiscoveryV2Connector:
         """
         table = self.__get_kv_from_result(key='table')
         return table
+
+
+class ElasticSearchConnector:
+    def __init__(self, 
+                 connection_type='local',
+                 use_embedding_model=True,
+                 ):
+        """
+        param: connection_type, str: values include [local, basic_auth, cloud_api_key, cert_api_key]"""
+        if connection_type == 'local':
+            self.es = Elasticsearch('http://localhost:9200')  # <-- connection options need to be added here
+        elif connection_type == 'cloud_api_key':
+            # get creds.
+            load_dotenv()
+            # connect
+            self.es = Elasticsearch(
+                cloud_id=os.environ['ELASTIC_CLOUD_ID'],
+                api_key=os.environ['ELASTIC_API_KEY']
+            )
+        elif connection_type == 'cert_api_key':
+            # get creds.
+            load_dotenv()
+            # connect
+            self.es = Elasticsearch(
+                os.environ['ELASTICSEARCH_URL'],
+                ca_certs=os.environ['ELASTICSEARCH_CERT_PATH'],
+                api_key=os.environ['ELASTICSEARCH_API_KEY']
+            )
+        elif connection_type == 'basic_auth':
+            # get creds.
+            load_dotenv()
+            # connect
+            self.es = Elasticsearch(
+                os.environ['ELASTICSEARCH_URL'],
+                ca_certs=os.environ['ELASTICSEARCH_CERT_PATH'],
+                basic_auth=(
+                    os.environ['ELASTICSEARCH_USERNAME'], 
+                    os.environ['ELASTICSEARCH_PASSWORD']
+                    )
+                )
+        
+        if use_embedding_model:
+            file_handler = FileHandler()
+            file_handler.get_config(
+                config_file_name='embeddings_config'
+            )
+            embedding_model_config = file_handler.config
+
+            self.model_provider = embedding_model_config['MODEL_PROVIDER']
+            self.model_name = embedding_model_config[self.model_provider]['EMBEDDING_MODEL']
+
+            # read model parameters if available
+            self.model_params = embedding_model_config[self.model_provider]['MODEL_PARAMS']
+            self.model_max_seq_len = self.model_params['max_input_tokens']
+
+            # print("self.model_params is: ", self.model_params)
+            # print("self.model_max_seq_len is: ", self.model_max_seq_len)
+
+            if self.model_provider == 'HUGGING_FACE':
+                # Load the SentenceTransformer model
+                self.model = SentenceTransformer(self.model_name)
+                self.model.max_seq_length = self.model_max_seq_len
+                # print(f"Max Input Tokens: {self.model.max_seq_length}")
+
+            elif self.model_provider == 'ELASTICSEARCH':
+                self.model = self.model_name
+
+        client_info = self.es.info()
+        print('Connected to Elasticsearch!')
+        print(client_info.body)
+
+    ## The following deploy_elser() method in search.py follows a few steps to download and install the ELSER v2 model, 
+    ## and to create a pipeline that uses it to populate the elser_embedding field defined above.
+    def deploy_elser(
+            self, 
+            fields_to_embed: list
+            ):
+        # download ELSER v2
+        if self.model_provider == 'ELASTICSEARCH':
+            self.es.ml.put_trained_model(model_id=self.model_name,
+                                         input={'field_names': fields_to_embed}
+                                        )
+            
+            # wait until ready
+            while True:
+                status = self.es.ml.get_trained_models(model_id=self.model_name,
+                                                    include='definition_status')
+                if status['trained_model_configs'][0]['fully_defined']:
+                    # model is ready
+                    break
+                time.sleep(1)
+
+            # deploy the model
+            self.es.ml.start_trained_model_deployment(model_id=self.model_name)
+
+            # define a pipeline
+            self.es.ingest.put_pipeline(
+                id='elser-ingest-pipeline',
+                processors=[
+                    {
+                        'inference': {
+                            'model_id': self.model_name,
+                            'input_output': [
+                                {
+                                    'input_field': 'summary',
+                                    'output_field': 'elser_embedding',
+                                }
+                            ]
+                        }
+                    }
+                ]
+            )
+        else:
+            print("To deploy elser model, you much ensure the has 'ELASTICSEARCH' as the model provider.")
+
+
+    def create_index(self, index_name='my_documents', embeddings_dim=384):
+        self.es.indices.delete(index=index_name, ignore_unavailable=True)
+        self.es.indices.create(
+            index=index_name,
+            mappings={
+                'properties': {
+                    'embedding': {
+                        'type': 'dense_vector',
+                        'dims': embeddings_dim,
+                        'index': True,
+                        'similarity': 'cosine'
+                    }
+                }
+            }
+        )
+        print(f"Index {index_name} created!")
+
+    
+    def get_embedding(self, text):
+        """
+        Encode a piece of text into a vector representation using the model.
+        """
+        return self.model.encode(text)
+    
+    def knn_search(self, query_text, field_to_search, field_to_return):
+        """
+        Conducting a simple knn search. This doesn't apply filters (yet)
+        """
+        query_vector = self.get_embedding(query_text) # The vector you want to search with
+
+        # kNN search query
+        knn_query={
+                'query_vector': query_vector,
+                'field': field_to_search,
+                'k': 3,
+                'num_candidates': 20,
+            }
+
+        # get a document to try search on.
+        response = self.es.search(
+            index="model_card_index", 
+            knn=knn_query, 
+            source=True
+            )
+
+        results = []
+        for hit in response['hits']['hits']:
+            result = {
+                "model_info": hit["_source"][field_to_return]
+            }
+            results.append(result)
+        
+        return results
+
+
+    def __create_filter_query(self, filters: dict = {}):
+        must_clauses = []
+
+        # helper function to create a "terms" query
+        def create_terms_query(field, values):
+            return {
+                'terms': {f'{field}.keyword': values}
+            }
+
+        # handling the languages field with AND condition
+        if 'languages' in filters and filters['languages']:
+            languages = filters['languages'].split(',')
+            for language in languages:
+                must_clauses.append({'term': {'languages.keyword': language}})
+        
+        # handling other fields with OR condition
+        none_type = type(None)
+
+        if 'task_ids' in filters and filters['task_ids']:
+            task_ids = filters['task_ids'].split(',')
+            must_clauses.append(create_terms_query('task_ids', task_ids))
+
+        if 'provider' in filters and not isinstance(filters['provider'], none_type):
+            providers = filters['provider'].split(',')
+            must_clauses.append(create_terms_query('provider', providers))
+        
+        if 'input_tier' in filters and not isinstance(filters['input_tier'], none_type):
+            input_tiers = filters['input_tier'].split(',')
+            must_clauses.append(create_terms_query('input_tier', input_tiers))
+        
+        if 'prompt_tuning_availability' in filters and not isinstance(filters['prompt_tuning_availability'], none_type):
+            prompt_tuning = filters['prompt_tuning_availability'].split(',')
+            must_clauses.append(create_terms_query('prompt_tuning_availability', prompt_tuning))
+
+        # build final query
+        filter_query = {
+            'bool': {
+                'must': must_clauses
+            }
+        }
+
+        return filter_query
+    
+
+    def hybrid_search(
+        self,
+        query_text,
+        index="model_card_index",
+        embedding_field_to_search='full_embeddings',
+        field_to_return='metadata',
+        n_results_filter=22,
+        n_knn=3,
+        filters: dict = {}
+    ):
+        
+        # step 1 - construct the filters query.
+        filter_query = self.__create_filter_query(filters=filters)
+
+        # filtered search to get a subset of docs
+        filtered_response = self.es.search(
+            index=index,
+            query=filter_query,
+            size=n_results_filter
+        )
+
+        filtered_docs = [hit['_source'] for hit in filtered_response['hits']['hits']]
+
+        if not filtered_docs:
+            return []  # return early if no documents match filter
+
+        # step 2 - cosine similarity semantic search on the filtered subset
+        query_vector = self.get_embedding(query_text)  # the vector you want search with
+
+        # define the 'source' scoring function.
+        scoring_params = f"cosineSimilarity(params.query_vector, '{embedding_field_to_search}')"
+
+        # filtered kNN search query
+        knn_query = {
+            "script_score": {
+                "query": {
+                    "bool": {
+                        "filter": {
+                            "terms": {
+                                "_id": [hit["_id"] for hit in filtered_response['hits']['hits']]
+                            }
+                        }
+                    }
+                },
+                "script": {
+                    "source": scoring_params,
+                    "params": {
+                        "query_vector": query_vector
+                    }
+                }
+            }
+        }
+
+        # search on the filtered subset using kNN
+        response = self.es.search(
+            index=index,
+            query=knn_query,
+            size=n_knn  # return top n results
+        )
+
+        results = [
+            {
+                "score": hit['_score'],
+                "model_info": hit['_source'][field_to_return]
+            }
+            for hit in response['hits']['hits']
+        ]
+        
+        return results
+
+   
+    
+    def get_mapping(self, index_name='models_infos'):
+        self.es.indices.get_mapping(index_name)
+    
+    def insert_document(self, document, passage_for_embedding, index_name='models_infos'):
+        """
+        :param document, dict: A document that is represented as k-v pair should be provided. For example:
+        document = {
+                    'title': 'Work From Home Policy',
+                    'contents': 'The purpose of this full-time work-from-home policy is...',
+                    'created_on': '2023-11-02',
+                }
+                response = es.index(index='my_documents', body=document)
+                print(response['_id'])
+        
+        Example method for inserting documents with this method:
+
+        ```
+            import json
+            from search import Search
+            es = Search()
+            with open('data.json', 'rt') as f:
+                documents = json.loads(f.read())
+            for document in documents:
+                es.insert_document(document)
+        ```
+        """
+        return self.es.index(index=index_name, document={
+            **document,
+            'embedding': self.get_embedding(document[passage_for_embedding])
+        })
+    
+    def insert_documents(self, documents, passage_for_embedding, index_name='models_info'):
+        """
+        Inserts a batch of documents into a specified Elasticsearch index and
+        adds an embedding to each document.
+
+        This function processes a list of documents by appending a generated embedding
+        to each document based on the data in the specified embedding column. Each
+        document, along with its embedding, is then added to a batch of operations
+        for bulk insertion into Elasticsearch.
+
+        Parameters:
+        - documents (list of dict): The list of document dictionaries to be inserted.
+        - passage_for_embedding (str): The key in each document dictionary that contains the data
+                            used for generating the embedding.
+        - index_name (str, optional): The name of the Elasticsearch index where the
+                                    documents will be inserted. Defaults to 'models_info'.
+
+        Returns:
+        - dict: The response from the Elasticsearch bulk API call, which includes
+                details about the bulk operation results.
+
+        Raises:
+        - ElasticsearchException: An exception is raised if the bulk insert operation fails.
+
+        Example usage:
+        >>> insert_documents(documents=[{'id': 1, 'text': 'Sample text'}], embedding_col='text')
+        {'took': 30, 'errors': False, ...}
+        """
+        operations = []
+        for document in documents:
+            operations.append({'index': {'_index': index_name}})
+            operations.append({
+                **document,
+                'embedding': self.get_embedding(document[passage_for_embedding])
+            })
+
+        print("Bulk uploading documents")    
+        return self.es.bulk(operations=operations)
+        
+    
+    def reindex(self):
+        """
+        This method combines the create_index() and insert_documents() methods created earlier, 
+        so that with a single call the old index can be destroyed (if it exists) and a new index built and repopulated.
+        """
+        self.create_index()
+        with open('data.json', 'rt') as f:
+            documents = json.loads(f.read())
+        return self.insert_documents(documents=documents)
+
+    def retrieve_document(self, id):
+        return self.es.get(index='my_documents', id=id)

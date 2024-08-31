@@ -89,7 +89,7 @@ col1, col2 = st.columns([1, 1])
 # with col1:
 query = st.text_input("Question or Query")
 if st.button("Retrieve Sources and Answer") and query is not None:
-    st.subheader("Retrieving Documents")
+    st.subheader("Relevant Document Passages Retrieved")
 
     # retrieve data.
     results_dict = client.search(
@@ -105,24 +105,10 @@ if st.button("Retrieve Sources and Answer") and query is not None:
     for i, text in enumerate(results):
         input_passage += f"Passage {i + 1}\n"
         input_passage += text + "\n"
-        st.write(f"Document {i+1}")
-        st.write(text)
-        st.write(f"Source: {urls[i]}")
-
-    # # retrieve data.
-    # results_dict = client.search(
-    #     collection_name=collection,
-    #     query=query,
-    #     fields=["text", "subject"]
-    # )
-    # results = results_dict["text"]
-
-    # input_passage = ""
-    # for i, text in enumerate(results):
-    #     input_passage += f"Passage {i + 1}\n"
-    #     input_passage += text + "\n"
-    #     st.write(f"Document {i+1}")
-    #     st.write(text)
+        with st.expander(f"Expand to see Source {i + 1}"):
+            st.write(f"Document Title: {i+1}")
+            st.write(text)
+            st.write(f"Source: {urls[i]}")
     
     # set up model and prompt
     if collection.lower() == 'watsonx_gov_collection':

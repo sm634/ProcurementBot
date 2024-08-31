@@ -1,4 +1,4 @@
-elasticsearch==8.6.2
+elasticsearch
 ibm-cloud-sdk-core
 ibm-cos-sdk
 ibm-cos-sdk-core
@@ -31,3 +31,4 @@ pymupdf
 spacy
 pymilvus
 flask-sqlalchemy
+flask

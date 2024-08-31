@@ -1,4 +1,4 @@
-name: elementary_watsonx_env
+name: procurement_bot_env
 channels:
   - defaults
 dependencies:
