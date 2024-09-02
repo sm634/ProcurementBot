@@ -1,5 +1,5 @@
 from utils.webcrawl import get_webpage_content
-from utils.create_embeddings import chunk_texts_list, MiniLML6V2EmbeddingFunction
+from app.utils.chunker import chunk_texts_list, MiniLML6V2EmbeddingFunction
 from connectors.vector_db_connector import MilvusConnector
 from sentence_transformers import SentenceTransformer
 

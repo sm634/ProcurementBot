@@ -1,0 +1,7 @@
+CHUNKER: LANGCHAIN_SPLITTER
+LANGCHAIN_SPLITTER:
+  splitter: RecursiveCharacterTextSplitter 
+  chunking_params:
+    chunk_size: 800
+    chunk_overlap: 80
+    length_function: len

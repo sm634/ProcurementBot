@@ -9,7 +9,7 @@ from sentence_transformers import SentenceTransformer
 
 class MilvusConnector:
 
-    def __init__(self, local=True):
+    def __init__(self, local=True, db_name="thames_water_procurement.db"):
         """
         Instantiate the MilvusConnector class. 
         Choose between connecting to local or remote hosted instance of Milvus.
@@ -18,7 +18,7 @@ class MilvusConnector:
 
         if local:
             try:
-                self.client = MilvusClient("elementary_watsonx.db")
+                self.client = MilvusClient(db_name)
                 self_hosted_conn = self.client.is_self_hosted
                 if self_hosted_conn:
                     print("Connection established to Milvus client!")
@@ -32,9 +32,28 @@ class MilvusConnector:
         self.search_params = self.params_config['SEARCH_PARAMS']
         
         file_handler.get_config('embeddings_config.yaml')
-        self.embeddings_config = file_handler.config
-        self.embedding_model_name = self.embeddings_config['EMBEDDING_MODEL']
-        self.embeddings_dim = self.embeddings_config['MODEL_PARAMS']['dimension']
+        embedding_model_config = file_handler.config
+
+        self.model_provider = embedding_model_config['MODEL_PROVIDER']
+        self.model_name = embedding_model_config[self.model_provider]['EMBEDDING_MODEL']
+
+        # read model parameters if available
+        self.model_params = embedding_model_config[self.model_provider]['MODEL_PARAMS']
+        self.model_max_seq_len = self.model_params['max_input_tokens']
+        self.embeddings_dim = self.model_params['dimension']
+
+        # print("self.model_params is: ", self.model_params)
+        # print("self.model_max_seq_len is: ", self.model_max_seq_len)
+
+        if self.model_provider == 'HUGGING_FACE':
+            # Load the SentenceTransformer model
+            self.model = SentenceTransformer(self.model_name)
+            self.model.max_seq_length = self.model_max_seq_len
+            # print(f"Max Input Tokens: {self.model.max_seq_length}")
+
+        elif self.model_provider == 'ELASTICSEARCH':
+            self.model = self.model_name
+
 
         # store schema if created
         self.collection_schema = None
@@ -61,6 +80,22 @@ class MilvusConnector:
         schema.add_field(field_name="text", datatype=DataType.VARCHAR, max_length=1024, is_primary=False)
         schema.add_field(field_name="subject", datatype=DataType.VARCHAR, max_length =128, is_primary=False)
         schema.add_field(field_name="url", datatype=DataType.VARCHAR, max_length=64, is_primary=False)
+
+        self.collection_schema = schema
+
+    def create_doc_files_schema(self):
+        schema = self.client.create_schema(
+            auto_id=False,
+            enable_dynamic_field=False
+        )
+
+        # Add the fields to the schema for storing embeddings, id and url.
+        schema.add_field(field_name="id", datatype=DataType.INT64, is_primary=True)
+        schema.add_field(field_name="embeddings", datatype=DataType.FLOAT_VECTOR, dim=self.embeddings_dim)
+        schema.add_field(field_name="text", datatype=DataType.VARCHAR, max_length=1024, is_primary=False)
+        schema.add_field(field_name="document_title", datatype=DataType.VARCHAR, max_length=128, is_primary=False)
+        schema.add_field(field_name="page_number", datatype=DataType.VARCHAR, max_length=32, is_primary=False)
+        schema.add_field(field_name="subject", datatype=DataType.VARCHAR, max_length=128, is_primary=False)
 
         self.collection_schema = schema
 
@@ -116,6 +151,12 @@ class MilvusConnector:
         print(result)
         
         return result
+    
+    def get_embedding(self, text):
+        """
+        Encode a piece of text into a vector representation using the model.
+        """
+        return self.model.encode(text)
     
     def search(self, collection_name, query: str, fields: list, anns_field='vector'):
         """Conduct search on the knowledge base using vector similarity search."""

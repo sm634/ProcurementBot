@@ -1,7 +1,21 @@
 MODEL_PROVIDER: WATSONX
-TASK: CREATE_KNOWLEDGE_BASE
+TASK: CREATE_KNOWLEDGE_BASE_FROM_FILES
 WATSONX:
-  CREATE_KNOWLEDGE_BASE:
+  CREATE_KNOWLEDGE_BASE_FROM_FILES:
+    decoding_method: sample
+    max_tokens: 400
+    min_tokens: 0
+    model_type: GRANITE_13B_CHAT_V2
+    random_seed: null
+    repetition_penalty: 1
+    return_options: null
+    stop_sequences: null
+    temperature: 0.0
+    time_limit: null
+    top_k: 5
+    top_p: 1
+    truncate_input_tokens: null
+  CREATE_KNOWLEDGE_BASE_WEBCRAWL:
     decoding_method: sample
     max_tokens: 200
     min_tokens: 0
