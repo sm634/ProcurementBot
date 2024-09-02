@@ -1,4 +1,4 @@
-# Elementary-WatsonX-Repo
+# Procurement-Bot-Repo
 Track 4 Watsonx.ai team for the WatsonX Challenge, July 2024. FAQ generator for Watsonx.gov product to help boost productivity internally for users.
 
 ## Environment Set-up
