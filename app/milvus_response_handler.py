@@ -12,7 +12,7 @@ Pseudocode:
 results.
 """
 import time
-from utils.embedding_funcs import create_embedding, embeddings_from_file
+from app.utils.files_chunker import create_embedding, embeddings_from_file
 from connectors.vector_db_connector import MilvusConnector
 
 

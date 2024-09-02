@@ -15,6 +15,7 @@ numpy
 pandas
 pydantic
 pydantic_core
+pypdf
 pypdf2
 python-dotenv
 ragas

@@ -1,9 +1,17 @@
+from utils.chunker import Chunker
 
+chunker = Chunker()
 
-def parse_uploaded_file():
-    if uploaded_file is not None:
-        # To read file as string
-        file_content = uploaded_file.read().decode("utf-8")
-        # Get the list of FAQs in a list.
-        questions_list = file_content.split(',')
-        return questions_list
+# collection = chunker.get_collection_from_file(
+#     file_path='data/input/pdfs/IBM Services Order - Appendix 1 - AMS Services - FINAL 22.05.18 (868904 Thames).pdf',
+#     file_type='pdf'
+# )
+
+files_collection = chunker.get_collection_from_multiple_files(
+    files_path='data/input/pdfs/')
+
+documents, metadata = chunker.create_documents_from_files_collection(
+    collection=files_collection
+)
+
+breakpoint()

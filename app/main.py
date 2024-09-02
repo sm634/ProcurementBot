@@ -1,4 +1,4 @@
-from src.create_knowledge_base import create_knowledge_base
+from src.create_knowledge_base import create_knowledge_base_webcrawl, create_knowledge_base_from_files
 
 from utils.files_handler import FileHandler
 
@@ -14,20 +14,37 @@ def main():
     arguments_config = file_handler.config
 
     task = config['TASK'].lower()
+
     print("Running task: ", task)
-    if task == 'create_knowledge_base':
-        task_config = arguments_config['CREATE_KNOWLEDGE_BASE']
+    if task == 'create_knowledge_base_webcrawl':
+        task_config = arguments_config['CREATE_KNOWLEDGE_BASE_WEBCRAWL']
         db = task_config['DB']
         collection_name = task_config['COLLECTION_NAME']
         subject = task_config['SUBJECT']
         website_file = task_config['WEBSITE_FILE']
         use_custom_schema = task_config['CUSTOM_SCHEMA']
 
-        create_knowledge_base(
+        create_knowledge_base_webcrawl(
             db=db,
             collection_name=collection_name,
             subject=subject,
             websites_file=website_file,
+            custom_schema=use_custom_schema
+        )
+
+    elif task == 'create_knowledge_base_from_files':
+        task_config = arguments_config['CREATE_KNOWLEDGE_BASE_FROM_FILES']
+        db = task_config['DB']
+        collection_name = task_config['COLLECTION_NAME']
+        subject = task_config['SUBJECT']
+        files_path = task_config['FILES_PATH']
+        use_custom_schema = task_config['CUSTOM_SCHEMA']
+
+        create_knowledge_base_from_files(
+            db=db,
+            collection_name=collection_name,
+            subject=subject,
+            files_path=files_path,
             custom_schema=use_custom_schema
         )
 

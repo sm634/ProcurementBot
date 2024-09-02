@@ -7,9 +7,15 @@ EXTRACT_FIELDS:
 TEXT_COMPARATOR:
   INVOKE_LLM_ANALYSIS: true
   INVOKE_LLM_GENERATION: true
-CREATE_KNOWLEDGE_BASE:
+CREATE_KNOWLEDGE_BASE_WEBCRAWL:
   DB: 'Milvus'
   COLLECTION_NAME: 'classic_watsonx_assistant_collection'
   SUBJECT: 'Classic Watsonx Assistant with URLS'
   WEBSITE_FILE: 'classic_watsonx_assistant.txt'
+  CUSTOM_SCHEMA: true
+CREATE_KNOWLEDGE_BASE_FROM_FILES:
+  DB: 'Milvus'
+  COLLECTION_NAME: "ProcurementContracts"
+  SUBJECT: 'Contract Documents for Demo'
+  FILES_PATH: 'data/input/pdfs/'
   CUSTOM_SCHEMA: true
