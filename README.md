@@ -1,5 +1,5 @@
 # Procurement-Bot-Repo
-Track 4 Watsonx.ai team for the WatsonX Challenge, July 2024. FAQ generator for Watsonx.gov product to help boost productivity internally for users.
+A demo procurement bot that showcases document summarization and RAG capabilities. Built for the purposes of demoing the asset to the Thames Water client team.
 
 ## Environment Set-up
 
