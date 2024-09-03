@@ -44,8 +44,10 @@ class BaseModelConnector:
             # get the credentials
             self.api_key = os.environ['OPENAI_API_KEY']
 
-            if self.task == 'create_knowledge_base':
-                self.provider_task = self.config['OPENAI']['CREATE_KNOWLEDGE_BASE']
+            if self.task == 'create_knowledge_base_webcrawl':
+                self.provider_task = self.config['OPENAI']['CREATE_KNOWLEDGE_BASE_WEBCRAWL']
+            elif self.task == 'create_knowledge_base_from_files':
+                self.provider_task = self.config['OPENAI']['CREATE_KNOWLEDGE_BASE_FROM_FILES']
             elif self.task == 'generate_faq_answers':
                 self.provider_task = self.config['OPENAI']['GENERATE_FAQ_ANSWERS']
 
@@ -53,10 +55,12 @@ class BaseModelConnector:
             # get the watsonx credentials
             self.api_key = os.environ['WATSONX_APIKEY']
             self.project_id = os.environ['PROJECT_ID']
-            self.model_endpoint = os.environ['MODEL_ENDPOINT']
+            self.model_endpoint = os.environ['WATSONX_MODEL_ENDPOINT']
 
             if self.task == 'create_knowledge_base':
-                self.provider_task = self.config['WATSONX']['CREATE_KNOWLEDGE_BASE']
+                self.provider_task = self.config['WATSONX']['CREATE_KNOWLEDGE_BASE_WEBCRAWL']
+            elif self.task == 'create_knowledge_base_from_files':
+                self.provider_task = self.config['WATSONX']['CREATE_KNOWLEDGE_BASE_FROM_FILES']
             elif self.task == 'generate_faq_answers':
                 self.provider_task = self.config['WATSONX']['GENERATE_FAQ_ANSWERS']
         else:

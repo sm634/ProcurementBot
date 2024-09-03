@@ -158,27 +158,36 @@ class MilvusConnector:
         """
         return self.model.encode(text)
     
-    def search(self, collection_name, query: str, fields: list, anns_field='vector'):
+    def search(
+            self, 
+            collection_name, 
+            query: str, 
+            fields: list,
+            n_results: int = 4,
+            anns_field='vector'):
         """Conduct search on the knowledge base using vector similarity search."""
-        model = SentenceTransformer(self.embedding_model_name)
-        query_vector = model.encode([query])
+        # model = SentenceTransformer(self.embedding_model_name)
+        query_vector = self.model.encode([query])
 
         result = self.client.search(
             collection_name=collection_name,
             data=query_vector,
             anns_field=anns_field,
-            limit=4,
+            limit=n_results,
             output_fields=fields
         )
 
         output_dict = {}
         for hits in result:
             for field in fields:
-                temp_list = []
+                temp_results_list = []
+                temp_results_scores = []
                 for hit in hits:
                     # get the value of the output field specified in the search request.                
-                    temp_list.append(hit['entity'][field])
-                    output_dict[field] = temp_list
+                    temp_results_list.append(hit['entity'][field])
+                    output_dict[field] = temp_results_list
+                    temp_results_scores.append(hit['distance'])
+                    output_dict['scores'] = temp_results_scores
 
         return output_dict
     
