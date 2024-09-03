@@ -2,6 +2,7 @@ MODEL_PROVIDER: WATSONX
 TASK: CREATE_KNOWLEDGE_BASE_FROM_FILES
 WATSONX:
   CREATE_KNOWLEDGE_BASE_FROM_FILES:
+    prompt_file_name: procurement_q_a.txt
     decoding_method: sample
     max_tokens: 400
     min_tokens: 0

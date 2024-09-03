@@ -21,7 +21,7 @@ def parse_uploaded_file():
     if uploaded_file is not None:
         # To read file as string
         file_content = uploaded_file.read().decode("utf-8")
-        # Get the list of FAQs in a list.
+        # Get the list of anss in a list.
         questions_list = file_content.split('\n')
         return questions_list
 
@@ -37,7 +37,7 @@ def prompt_inputs(topic1, passages, topic2, question):
     return {topic1: passages, topic2: question}
 
 
-def faq_generator_setup(prompt_file):
+def ans_generator_setup(prompt_file):
     # get the model
     model_dict = get_model()
     model = model_dict['model']
@@ -53,7 +53,7 @@ def faq_generator_setup(prompt_file):
         'prompt_template': prompt_template
     }
 
-def get_faq_answer(model, prompt_template, topic1, passages, topic2, question):
+def get_ans(model, prompt_template, topic1, passages, topic2, question):
 
     # instantiate model with prompt.
     llm_chain = LLMChain(prompt=prompt_template, llm=model)
@@ -74,123 +74,61 @@ config_options = {
 }
 
 # Streamlit UI components
-st.title("WatsonX SmartFind")
-st.subheader("Accelerate the finding of sources and answers to your questsions on WatsonX Products.")
-st.write("A tool created by Safal Mukhia, Specialty Architect, CSM (safal.mukhia@ibm.com).")
-
+st.title("Procurement Bot")
+st.sidebar.image('images/thameswater logo.jpg', use_column_width=True)
+st.subheader("Accelerate the finding of sources and answers to your questions on Procurement Contracts.")
+st.write("A demo tool by **IBM Thames Water Team**")
 # create a subheading
-st.subheader("Collections to Search")
+st.subheader("Collection to Search")
 
 collection = st.selectbox("Collection", config_options['Collections'])
 
-st.subheader("Search with a question, or upload a file of queries")
+st.subheader("Search with a question")
 col1, col2 = st.columns([1, 1])
 
 # with col1:
 query = st.text_input("Question or Query")
 if st.button("Retrieve Sources and Answer") and query is not None:
-    st.subheader("Relevant Document Passages Retrieved")
-
+    
     # retrieve data.
     results_dict = client.search(
         collection_name=collection,
         query=query,
-        fields=["text", "url"],
+        fields=["text", "document_title", "page_number"],
         anns_field='embeddings'
     )
-    results = results_dict["text"]
-    urls = results_dict["url"]
+    results = results_dict['text']
+    doc_titles = results_dict['document_title']
+    page_numbers = results_dict['page_number']
+    similarity_scores = results_dict['scores']
+
+    # subheader to highlight document search.
+    st.subheader("Searching Documents...")
 
     input_passage = ""
-    for i, text in enumerate(results):
-        input_passage += f"Passage {i + 1}\n"
-        input_passage += text + "\n"
-        with st.expander(f"Expand to see Source {i + 1}"):
-            st.write(f"Document Title: {i+1}")
-            st.write(text)
-            st.write(f"Source: {urls[i]}")
+    for i in range(0, len(results)):
+        if similarity_scores[i] > 0.5: # apply threshold to only keep passages that exceed this desired score.
+            input_passage += f"Passage {i + 1}\n"
+            input_passage += results[i] + "\n"
+            with st.expander(f"Source {i + 1}"):
+                st.write(f"**Document Title: {doc_titles[i]}**")
+                st.write(results[i])
+                st.write(f"**Page Number: {int(page_numbers[i]) + 1}**")
     
     # set up model and prompt
-    if collection.lower() == 'watsonx_gov_collection':
-        prompt_file_name = 'generate_watsonx_gov_answer.txt'
-    elif collection.lower() == 'classic_watsonx_assistant_collection':
-        prompt_file_name = 'generate_classic_watsonx_assistant_answer.txt'
-    elif collection.lower() == 'watsonx_assistant_collection':
-        prompt_file_name = 'generate_watsonx_assistant_answer.txt'
-    elif collection.lower() == 'watsonx_ai_collection':
-        prompt_file_name = 'generate_watsonx_ai_answer.txt'
-    elif collection.lower() == 'watsonx_data_collection':
-        prompt_file_name = 'generate_watsonx_data_answer.txt'
+    MODEL_PROVIDER = config['MODEL_PROVIDER']
+    TASK = config['TASK']
+    prompt_file_name = config[MODEL_PROVIDER][TASK]['prompt_file_name']
 
-    faq_setup = faq_generator_setup(prompt_file=prompt_file_name)
-    model = faq_setup['model']
-    model_name = faq_setup['model_name']
-    prompt_template = faq_setup['prompt_template']
+    if len(input_passage) > 10:
+        ans_setup = ans_generator_setup(prompt_file=prompt_file_name)
+        model = ans_setup['model']
+        model_name = ans_setup['model_name']
+        prompt_template = ans_setup['prompt_template']
 
-    model_response = get_faq_answer(
-        model=model,
-        prompt_template=prompt_template,
-        topic1='passages',
-        passages=input_passage,
-        topic2='question',
-        question=query
-    )
-    st.subheader(f"Model {model_name} Answer:")
-    st.write(model_response["llm_response"])
-
-else:
-    st.write("Please insert a question.")
-
-# process logic for uploaded files.
-uploaded_file = st.file_uploader("Upload a file with the set of questions you'd like answers to", type=["txt", "csv"])
-if st.button("Generate Answers List from File"):
-
-    t1 = time.time()
-
-    # set up for task with config
-    config["TASK"] = "GENERATE_FAQ_ANSWERS"
-    file_handler.write_config(config)
-
-    # set up model and prompt
-    faq_setup = faq_generator_setup(prompt_file='generate_answer.txt')
-    model = faq_setup['model']
-    model_name = faq_setup['model_name']
-    prompt_template = faq_setup['prompt_template']
-
-    st.subheader("Generating FAQ answers into list")
-    faq_document = parse_uploaded_file()
-    st.write("Generating responses for the questions provided below:")
-    st.write(faq_document)
-
-    # prepare output fields.
-    questions = []
-    passages = []
-    llm_answers = []
-
-    # for progress bar
-    progress_bar = st.progress(0)
-    n_iterations = len(faq_document)
-
-    for i, query in enumerate(faq_document):
-
-        # update progress bar
-        progress_percentage = (i + 1) / n_iterations
-        progress_bar.progress(progress_percentage, f'Answering question {i + 1}')
-
-        # retrieve data.
-        results_dict = client.search(
-            collection_name=collection,
-            query=query,
-            fields=["text"]
-        )
-        results = results_dict["text"]
-        
-        input_passage = ""
-        for i, text in enumerate(results):
-            input_passage += f"Passage {i + 1}\n"
-            input_passage += text + "\n"
-
-        model_response = get_faq_answer(
+        # Ger the answer from the model and display it.
+        st.subheader(f"Model {model_name} Answer:")
+        model_response = get_ans(
             model=model,
             prompt_template=prompt_template,
             topic1='passages',
@@ -198,28 +136,122 @@ if st.button("Generate Answers List from File"):
             topic2='question',
             question=query
         )
+        
+        st.write(model_response["llm_response"])
+    else:
+        msg = """**The question did not find any relevant documents that could answer it. 
+        Please ask questions that are more relevant to Procurement Contracts.**"""
+        st.write(msg)
 
-        questions.append(query.replace("\n", "").replace(",", "").replace('\r', ''))
-        passages.append(input_passage.replace("\n", "").replace(",", "").replace('\r', ''))
-        llm_answers.append(model_response["llm_response"].replace("\n", "").replace(",", "").replace('\r', ''))
+# process logic for uploaded files.
 
-        time.sleep(0.1) 
+with st.sidebar:
+    st.subheader("**Generate Summary for a Document**")
+    uploaded_file = st.file_uploader("Upload a file to summarise", type=["pdf", "docx", "txt"])
 
-    # prepare output dataframe
-    generation_col_name = model_name + "_answer"
-    df = pd.DataFrame(
-        {
-            "question": questions,
-            "retrieved_document_passages": passages,
-            generation_col_name: llm_answers
-        }
-    )
+    if st.button("Generate Summary"):
 
-    output_file_name = f'faq_answers_{model_name}'
-    file_handler.save_df_to_csv(df=df, file_name=output_file_name)
+        t1 = time.time()
 
-    st.subheader("Task Complete. Output produced.")
+        # for progress bar
+        progress_bar = st.progress(0)
+        n_iterations = 4
 
-    t2 = time.time() - t1
+        for i in range(0, n_iterations):
 
-    st.write(f"The task took {t2: .3f} seconds")
+            # update progress bar
+            progress_percentage = (i + 1) / n_iterations
+            progress_bar.progress(progress_percentage, f'Generating Summary')
+
+            # retrieve data.
+            time.sleep(1) 
+
+        # This is a dummy example.
+        summary_text = """The document is an appendix to a service order detailing the scope and management of Application Management Services (AMS) provided by IBM for Thames Water. It specifies the applications and activities IBM will support, including incident management, problem resolution, change management, application monitoring, and patch management. The document outlines the high-level operating models and the Service Integration and Management (SIAM) framework under which IBM will operate. It includes detailed descriptions of service components, Thames Water’s obligations, and the mechanisms for managing service scope, quality, and charges. Additionally, it describes the support levels and the roles of IBM and Thames Water in maintaining and improving the IT and OT systems."""
+        # prepare output textbox
+        st.text_area("**Summary:**", 
+                     value=summary_text, 
+                     height=400, 
+                     disabled=True)
+
+
+    # if st.button("Generate Summary"):
+
+    #     t1 = time.time()
+
+    #     # set up for task with config
+    #     config["TASK"] = "GENERATE_ansS"
+    #     file_handler.write_config(config)
+
+    #     # set up model and prompt
+    #     ans_setup = ans_generator_setup(prompt_file='generate_answer.txt')
+    #     model = ans_setup['model']
+    #     model_name = ans_setup['model_name']
+    #     prompt_template = ans_setup['prompt_template']
+
+    #     st.subheader("Generating ans answers into list")
+    #     ans_document = parse_uploaded_file()
+    #     st.write("Generating responses for the questions provided below:")
+    #     st.write(ans_document)
+
+    #     # prepare output fields.
+    #     questions = []
+    #     passages = []
+    #     llm_answers = []
+
+    #     # for progress bar
+    #     progress_bar = st.progress(0)
+    #     n_iterations = len(ans_document)
+
+    #     for i, query in enumerate(ans_document):
+
+    #         # update progress bar
+    #         progress_percentage = (i + 1) / n_iterations
+    #         progress_bar.progress(progress_percentage, f'Answering question {i + 1}')
+
+    #         # retrieve data.
+    #         results_dict = client.search(
+    #             collection_name=collection,
+    #             query=query,
+    #             fields=["text"]
+    #         )
+    #         results = results_dict["text"]
+            
+    #         input_passage = ""
+    #         for i, text in enumerate(results):
+    #             input_passage += f"Passage {i + 1}\n"
+    #             input_passage += text + "\n"
+
+    #         model_response = get_ans(
+    #             model=model,
+    #             prompt_template=prompt_template,
+    #             topic1='passages',
+    #             passages=input_passage,
+    #             topic2='question',
+    #             question=query
+    #         )
+
+    #         questions.append(query.replace("\n", "").replace(",", "").replace('\r', ''))
+    #         passages.append(input_passage.replace("\n", "").replace(",", "").replace('\r', ''))
+    #         llm_answers.append(model_response["llm_response"].replace("\n", "").replace(",", "").replace('\r', ''))
+
+    #         time.sleep(0.1) 
+
+    #     # prepare output dataframe
+    #     generation_col_name = model_name + "_answer"
+    #     df = pd.DataFrame(
+    #         {
+    #             "question": questions,
+    #             "retrieved_document_passages": passages,
+    #             generation_col_name: llm_answers
+    #         }
+    #     )
+
+        # output_file_name = f'anss_{model_name}'
+        # file_handler.save_df_to_csv(df=df, file_name=output_file_name)
+
+        # st.subheader("Task Complete. Output produced.")
+
+        # t2 = time.time() - t1
+
+        # st.write(f"The task took {t2: .3f} seconds")
