@@ -139,8 +139,8 @@ if st.button("Retrieve Sources and Answer") and query is not None:
         
         st.write(model_response["llm_response"])
     else:
-        msg = """**The question did not find any relevant documents that could answer it. 
-        Please ask questions that are more relevant to Procurement Contracts.**"""
+        msg = """**It looks like there are no relevant documents currently loaded in which could answer the question. 
+        Please ensure relevant documents are loaded in or try another question.**"""
         st.write(msg)
 
 # process logic for uploaded files.
