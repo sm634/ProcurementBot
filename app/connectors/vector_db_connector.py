@@ -169,7 +169,7 @@ class MilvusConnector:
         # model = SentenceTransformer(self.embedding_model_name)
         query_vector = self.model.encode([query])
 
-        result = self.client.search(
+        response = self.client.search(
             collection_name=collection_name,
             data=query_vector,
             anns_field=anns_field,
@@ -177,17 +177,16 @@ class MilvusConnector:
             output_fields=fields
         )
 
-        output_dict = {}
-        for hits in result:
-            for field in fields:
-                temp_results_list = []
-                temp_results_scores = []
-                for hit in hits:
-                    # get the value of the output field specified in the search request.                
-                    temp_results_list.append(hit['entity'][field])
-                    output_dict[field] = temp_results_list
-                    temp_results_scores.append(hit['distance'])
-                    output_dict['scores'] = temp_results_scores
+         # Prepare output
+        result = {field: [] for field in fields}
+        result['scores'] = []
 
-        return output_dict
+        # Populate the output dictionary with results and scores
+        for hits in response:
+            for hit in hits:
+                result['scores'].append(hit['distance'])
+                for field in fields:
+                    result[field].append(hit['entity'].get(field, None))
+
+        return result
     

@@ -103,7 +103,7 @@ if st.button("Retrieve Sources and Answer") and query is not None:
     similarity_scores = results_dict['scores']
 
     # subheader to highlight document search.
-    st.subheader("Searching Documents...")
+    st.subheader("Documents matching search query")
 
     input_passage = ""
     for i in range(0, len(results)):
