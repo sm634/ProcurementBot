@@ -1,5 +1,6 @@
 import streamlit as st
 import time
+import json
 
 import pandas as pd
 import time
@@ -65,6 +66,10 @@ def get_ans(model, prompt_template, topic1, passages, topic2, question):
         'llm_response': llm_response['text']
     }
 
+def get_files_metadata():
+    with open('data/metadata/files_metadata_2024-09-05.json', 'r') as f:
+        return json.load(f)
+
 # store the metadata variables, which can be used to display certain answers.
 collections_names = client.list_collections()
 
@@ -82,6 +87,13 @@ st.write("A demo tool by **IBM Thames Water Team**")
 st.subheader("Collection to Search")
 
 collection = st.selectbox("Collection", config_options['Collections'])
+# format the metadata to show.
+metadata_json = get_files_metadata()
+files_metadata_df = pd.DataFrame.from_dict(metadata_json, orient='index')
+
+expander_msg = f"Show Files currently in the collection {collection}"
+with st.expander(expander_msg):
+    st.dataframe(files_metadata_df)
 
 st.subheader("Search with a question")
 col1, col2 = st.columns([1, 1])

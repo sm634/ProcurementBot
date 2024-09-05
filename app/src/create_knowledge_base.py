@@ -100,8 +100,7 @@ def create_knowledge_base_from_files(
         iii. Using an embedding model to vectorize the documents.
         iv. Inserting those embeddings and documents to the vector database collection.
     """
-    files_collection = chunker.get_collection_from_multiple_files(
-    files_path=files_path)
+    files_collection = chunker.get_collection_from_multiple_files(files_path=files_path)
 
     documents, metadata = chunker.create_documents_from_files_collection(collection=files_collection)
 

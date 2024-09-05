@@ -7,10 +7,12 @@ and Model Connector classes (with config for models). Currently only uses the Se
 from utils.files_handler import FileHandler
 from typing import List, Union, Dict
 import os
+from datetime import date
 
 from langchain.text_splitter import CharacterTextSplitter, RecursiveCharacterTextSplitter, SpacyTextSplitter
 from langchain_community.document_loaders import TextLoader, PyPDFLoader
 import re
+import json
 
 
 class Chunker:
@@ -104,29 +106,59 @@ class Chunker:
 
         return collection
     
+    def __save_files_metadata(self, file_name, file_collection, file_type):
+        # metadata file structure
+        file_metadata = {
+            'File Name': file_name,
+            'No of pages': int(file_collection[-1].metadata['page']) + 1, # intended to be used to store the final item in a langchain collection of a file to get the number of pages.
+            'File Type': file_type,
+            'Ingestion Date': str(date.today())
+            }
+        return file_metadata
+
     def get_collection_from_multiple_files(
             self,
             files_path,
-            file_type='pdf'
+            file_type='pdf',
+            save_file_metadata=True
     ):
         """
         A function that takes in multiple files from local and creates a collection from it.
         """
+        # store a metadata dictionary if chosen.
+        files_metadata = {}
+
+        # get a list of all files from the designated folder.
         files = os.listdir(files_path)
         # create a collection from the first file.
-        first_file_path = files_path + files[0]
+        first_file = files[0]
+        first_file_path = files_path + first_file
         collection = self.get_collection_from_file(
             file_path=first_file_path,
             file_type=file_type
         )
+        if save_file_metadata:
+            files_metadata['1'] = self.__save_files_metadata(file_name=first_file, file_collection=collection, file_type=file_type)
+
         # loop over the remaining documents to add them to the collection.
-        for file in files[1:]:
+        for i, file in enumerate(files[1:]):
             file_path = files_path + file
-            collection += self.get_collection_from_file(
+            file_collection = self.get_collection_from_file(
                 file_path=file_path,
                 file_type=file_type
             )
+            if save_file_metadata:
+                files_metadata[str(i+2)] = self.__save_files_metadata(file_name=file, file_collection=collection, file_type=file_type)
 
+            # update the collection with new files collection.
+            collection += file_collection
+
+        # storing the metadata.
+        if save_file_metadata:
+            file_path = f'data/metadata/files_metadata_{date.today()}.json'
+            with open(file_path, 'w') as f:
+                json.dump(files_metadata, f, indent=4)
+        
         return collection
 
     def create_documents_from_files_collection(
