@@ -80,9 +80,8 @@ config_options = {
 
 # Streamlit UI components
 st.title("Procurement Bot")
-st.sidebar.image('images/thameswater logo.jpg', use_column_width=True)
+st.sidebar.image('images/ProcurementBot.png', use_column_width=True)
 st.subheader("Accelerate the finding of sources and answers to your questions on Procurement Contracts.")
-st.write("A demo tool by **IBM Thames Water Team**")
 # create a subheading
 st.subheader("Collection to Search")
 

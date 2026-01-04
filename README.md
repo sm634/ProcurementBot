@@ -1,5 +1,5 @@
 # Procurement-Bot-Repo
-A demo procurement bot that showcases document summarization and RAG capabilities. Built for the purposes of demoing the asset to the Thames Water client team.
+A demo procurement bot that showcases document summarization and RAG capabilities.
 
 ## Environment Set-up
 

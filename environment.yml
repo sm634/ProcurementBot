@@ -2,7 +2,7 @@ name: procurement_bot_env
 channels:
   - defaults
 dependencies:
-  - python=3.10.0
+  - python=3.12.0
   - pip
   - pip:
     - -r requirements.txt
